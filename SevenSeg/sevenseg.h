@@ -14,7 +14,7 @@
 #define SEG_G GPIO_C, 6
 
 /* Control Pins Definitions (Multiplexing) */
-#define SEG_EN_TENS  GPIO_C, 7
+#define SEG_EN_TENS  GPIO_C, 9
 #define SEG_EN_UNITS GPIO_C, 8
 
 /* Macros for Display Logic */
