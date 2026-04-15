@@ -9,7 +9,8 @@ set(INCLUDE_LIST ${INCLUDE_LIST}
         ${PROJECT_PATH}/Gpio
         ${PROJECT_PATH}/Keypad
         ${PROJECT_PATH}/SevenSeg
-
+        ${PROJECT_PATH}/Exti
+        ${PROJECT_PATH}/Led
 
 )
 
