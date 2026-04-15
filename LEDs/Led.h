@@ -13,6 +13,7 @@
 /* Status LEDs */
 #define LED_SUCCESS     GPIO_A, 4
 #define LED_ALARM       GPIO_A, 5
+#define LED_DOORBELL    GPIO_A, 6
 
 /* Function Prototypes */
 void Led_Init(void);

@@ -10,7 +10,8 @@ set(INCLUDE_LIST ${INCLUDE_LIST}
         ${PROJECT_PATH}/Keypad
         ${PROJECT_PATH}/SevenSeg
         ${PROJECT_PATH}/Exti
-        ${PROJECT_PATH}/Led
+        ${PROJECT_PATH}/LEDs
+        ${PROJECT_PATH}/App
 
 )
 

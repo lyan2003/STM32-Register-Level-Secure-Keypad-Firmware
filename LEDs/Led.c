@@ -8,7 +8,7 @@ void Led_Init(void) {
     Gpio_Init(LED_PROGRESS_3, GPIO_OUTPUT, GPIO_PUSH_PULL);
     Gpio_Init(LED_SUCCESS,    GPIO_OUTPUT, GPIO_PUSH_PULL);
     Gpio_Init(LED_ALARM,      GPIO_OUTPUT, GPIO_PUSH_PULL);
-
+    Gpio_Init(LED_DOORBELL,   GPIO_OUTPUT, GPIO_PUSH_PULL);
 
     Led_Off(LED_PROGRESS_0);
     Led_Off(LED_PROGRESS_1);
@@ -16,6 +16,7 @@ void Led_Init(void) {
     Led_Off(LED_PROGRESS_3);
     Led_Off(LED_SUCCESS);
     Led_Off(LED_ALARM);
+    Led_Off(LED_DOORBELL);
 }
 
 void Led_On(uint8 port, uint8 pin) {
