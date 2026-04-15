@@ -19,7 +19,7 @@ static const uint8 SevenSegCtrlPins[SEV_SEG_MAX_DIGITS][2] = {
 
 /* State Variables */
 static uint8 currentDisplayNumber = 0;
-static uint8 currentDigitIndex = 0; /* 0 for Units, 1 for Tens */
+
 
 void SevenSeg_Init(void) {
     uint8 i = 0;
@@ -38,42 +38,53 @@ void SevenSeg_Init(void) {
 }
 
 void SevenSeg_SetNumber(uint8 number) {
-    if (number <= 99) {
-        currentDisplayNumber = number;
+    if (number > 99) {
+        number = 99; // Cap the maximum value
     }
+    currentDisplayNumber = number;
 }
 
-/* This function must be called continuously in the main while(1) loop */
 void SevenSeg_Refresh(void) {
-    uint8 i = 0;
-    uint8 digitValue = 0;
-    uint8 bitmask = 0;
+    // Extract tens and units digits
+    uint8 units = currentDisplayNumber % 10;
+    uint8 tens  = currentDisplayNumber / 10;
+    uint8 i;
 
-    /* Step 1: Turn OFF all Control Pins to prevent "Ghosting" */
-    Gpio_WritePin(SevenSegCtrlPins[0][0], SevenSegCtrlPins[0][1], HIGH);
-    Gpio_WritePin(SevenSegCtrlPins[1][0], SevenSegCtrlPins[1][1], HIGH);
+    // ==========================================
+    // 1. Render Units Digit
+    // ==========================================
 
-    /* Step 2: Get the value for the current digit (Units or Tens) */
-    if (currentDigitIndex == 0) {
-        digitValue = currentDisplayNumber % 10; /* Units */
-    } else {
-        digitValue = currentDisplayNumber / 10; /* Tens */
-    }
-    bitmask = SevenSegDataMap[digitValue];
+    // Blank both displays to prevent ghosting
+    Gpio_WritePin(SEG_EN_TENS, HIGH);
+    Gpio_WritePin(SEG_EN_UNITS, HIGH);
 
-    /* Step 3: Write the segment bits */
-    for (i = 0; i < SEV_SEG_NUM_PINS; i++) {
-        uint8 pinState = (bitmask >> i) & 0x01;
-        Gpio_WritePin(SevenSegPins[i][0], SevenSegPins[i][1], pinState);
+    // Write units data to the bus (A-G)
+    uint8 unitsMask = SevenSegDataMap[units];
+    for (i = 0; i < 7; i++) {
+        Gpio_WritePin(SevenSegPins[i][0], SevenSegPins[i][1], (unitsMask >> i) & 0x01);
     }
 
-    /* Step 4: Turn ON the current Control Pin */
-    Gpio_WritePin(SevenSegCtrlPins[currentDigitIndex][0], SevenSegCtrlPins[currentDigitIndex][1], LOW);
+    // Enable units display and wait
+    Gpio_WritePin(SEG_EN_UNITS, LOW);
+    for(volatile uint32 delay = 0; delay < 2000; delay++);
 
-    /* Step 5: Toggle the index for the next call (0 becomes 1, 1 becomes 0) */
-    currentDigitIndex = 1 - currentDigitIndex;
+    // ==========================================
+    // 2. Render Tens Digit
+    // ==========================================
 
-    /* A micro-delay just to let Proteus catch the signal properly
-       (Not long enough to stop the MCU like the 30ms delay) */
-    for(volatile uint32 delay = 0; delay < 1000; delay++);
+    // Blank units display before changing data
+    Gpio_WritePin(SEG_EN_UNITS, HIGH);
+
+    // Write tens data to the bus (A-G)
+    uint8 tensMask = SevenSegDataMap[tens];
+    for (i = 0; i < 7; i++) {
+        Gpio_WritePin(SevenSegPins[i][0], SevenSegPins[i][1], (tensMask >> i) & 0x01);
+    }
+
+    // Enable tens display and wait
+    Gpio_WritePin(SEG_EN_TENS, LOW);
+    for(volatile uint32 delay = 0; delay < 2000; delay++);
+
+    // Blank tens display before exiting the function
+    Gpio_WritePin(SEG_EN_TENS, HIGH);
 }
