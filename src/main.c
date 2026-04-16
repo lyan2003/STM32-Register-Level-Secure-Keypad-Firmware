@@ -24,7 +24,7 @@ int main() {
         // If a new key is pressed, feed it to the State Machine
         if (currentKey != 0xff && currentKey != previousKey) {
 
-            Exti_Disable(EXTI_LINE_0); // Critical Section Start
+            Exti_Disable(EXTI_LINE_0); // Critical Section Start (At reset + unlocked scenario)
 
             App_RunStateMachine(currentKey);
 

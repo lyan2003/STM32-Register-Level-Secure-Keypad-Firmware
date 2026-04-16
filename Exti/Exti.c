@@ -61,15 +61,15 @@ void Exti_Init(uint8 LineNumber, uint8 PortName, uint8 EdgeType, ExtiCallback Ca
 }
 
 void Exti_Enable(uint8 LineNumber) {
-    EXTI->IMR |= (0x01 << LineNumber);
+    EXTI->IMR |= (0x01 << LineNumber); // Enable Interrupt mask register
     uint8 irqNumber = ExtiLineNumberNvicMap[LineNumber];
-    NVIC->NVIC_ISER[irqNumber / 32] |= (0x01 << (irqNumber % 32));
+    NVIC->NVIC_ISER[irqNumber / 32] |= (0x01 << (irqNumber % 32)); // Map Exti to NVIC number to enable NVIC
 }
 
 void Exti_Disable(uint8 LineNumber) {
-    EXTI->IMR &= ~(0x01 << LineNumber);
+    EXTI->IMR &= ~(0x01 << LineNumber); // Disable Interrupt mask register
     uint8 irqNumber = ExtiLineNumberNvicMap[LineNumber];
-    NVIC->NVIC_ICER[irqNumber / 32] |= (0x01 << (irqNumber % 32));
+    NVIC->NVIC_ICER[irqNumber / 32] |= (0x01 << (irqNumber % 32));  // Map Exti to NVIC number to disable NVIC
 }
 
 
@@ -109,7 +109,7 @@ void EXTI4_IRQHandler(void) {
 }
 
 void EXTI9_5_IRQHandler(void) {
-    if (EXTI->PR & (0x01 << 5)) {
+    if (EXTI->PR & (0x01 << 5)) { // read pending flag
         if (ExtiCallbacks[5]) {
             ExtiCallbacks[5]();
         }
