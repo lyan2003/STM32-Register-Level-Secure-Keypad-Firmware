@@ -193,5 +193,3 @@ cmake --build cmake-build-debug
 
 
 4. Load the compiled target `.hex` or `.bin` artifact directly into your STM32 simulation model or physical development board.
-
-```
