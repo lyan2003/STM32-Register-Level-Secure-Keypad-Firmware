@@ -1,110 +1,197 @@
-# Secure Keypad System: Register-Level STM32 Implementation
+# Register-Level Secure Keypad Controller Firmware
 
-## Project Overview
-This project implements a secure hardware keypad system using a direct register-level approach on the STM32 microcontroller. The architecture is designed to interface with external hardware via modular drivers, handle asynchronous events through hardware interrupts, and govern core system behavior using a precise Mealy State Machine.
+A production-grade, register-level bare-metal firmware solution engineered for an STM32 ARM Cortex-M microcontroller. This project demonstrates modular layered software architecture, custom low-level peripheral hardware driver design (MCAL and HAL), asynchronous event handling via nested vectored interrupt controllers (NVIC), and rigid core behavioral governance utilizing a deterministic Mealy State Machine.
 
-## Hardware Interfacing & Peripherals
-The system relies on custom-built, modular driver functions for the following physical components:
-
-### 1. Input Peripherals
-* **4x4 Matrix Keypad (GPIO):** Polled input device for sequence entry.
-* **External Buttons (EXTI):**
-  * **Emergency Reset:** Configured as a high-priority external interrupt. Forces the system out of any error state, clears all buffers, and resets the terminal to the initial locked state.
-  * **Door Bell:** Configured as an external interrupt. Triggers a momentary output action (pulsing a specific LED) without disrupting the current state or input progress of the keypad lock.
-* **DPST Switch (Simulation Hardware):** A Double Pole Single Throw switch integrated specifically for priority stress-testing. It enables the simultaneous triggering of keypad polling and the EXTI Emergency Reset to physically verify NVIC preemption logic.
-
-### 2. Output Displays
-* **7-Segment Display:** Strictly dedicated to displaying the current number of failed unlock attempts (ranging from 0 to 10).
-* **LED Status Indicators:**
-  * **Progress Bar:** Visualizes the progress of the unlocking sequence (one LED illuminates per correctly entered digit).
-  * **State Indicators:** Dedicated LEDs mapped to system states ("Success/Unlocked" and "Alarm/Lockout").
-
-## System Logic: Mealy State Machine
-The core system architecture is strictly governed by a Mealy State Machine, ensuring that all outputs and state transitions are deterministically evaluated based on both the current state and the current inputs.
-
-### State: LOCKED (Initial State)
-* **Event: Valid Sequence Input Detected**
-  * **Output:** Update progress indicator.
-  * **Condition:** * If `Sequence_Complete` is TRUE -> Transition to **UNLOCKED** (and clear progress).
-    * If `Sequence_Complete` is FALSE -> Remain in **LOCKED**.
-* **Event: Invalid Sequence Input Detected**
-  * **Output:** Clear progress indicator, register a sequence failure, update 7-segment failure display.
-  * **Condition:**
-    * If `Lockout_Threshold_Reached` (10 attempts) is TRUE -> Transition to **ALARM**.
-    * If `Lockout_Threshold_Reached` is FALSE -> Remain in **LOCKED**.
-* **Event: Door Bell Triggered (Asynchronous)**
-  * **Output:** Pulse doorbell indicator.
-  * **Next State:** Remain in **LOCKED** (Sequence progress remains unaffected).
-
-### State: UNLOCKED
-* **Event: Lock Command Triggered**
-  * **Output:** Clear success indicator.
-  * **Next State:** Transition to **LOCKED**.
-* **Event: Any Sequence Input Detected**
-  * **Output:** None (Ignored).
-  * **Next State:** Remain in **UNLOCKED**.
-
-### State: ALARM
-* **Event: Emergency Reset Triggered (Asynchronous)**
-  * **Output:** Clear alarm indicator, clear sequence progress, reset failure history (7-segment to 0).
-  * **Next State:** Transition to **LOCKED**.
-* **Event: Any Sequence Input Detected**
-  * **Output:** None (Ignored).
-  * **Next State:** Remain in **ALARM**.
+### Project Demonstration and Simulation Walkthrough
+The implementation highlights complete real-time execution logs, keypad matrix scanning, doorbell interrupt preemption, and high-priority emergency hardware reset functionality under system lockout scenarios:
+* **[Watch System Walkthrough and Simulation Video](https://github.com/user-attachments/assets/b3b8f90d-252e-475f-8127-58686d4382db)**
 
 ---
 
-## Software Architecture & Directory Structure
-The codebase follows a strict layered architecture to ensure modularity, separating hardware-specific registers from application logic.
+## System Architecture
+
+The software stack enforces strict separation of concerns, ensuring hardware-register boundaries do not leak into upper application logic layers. It is divided into three primary abstract operational domains:
 
 ```text
-project2-sbe27_embedded/
-│
-├── App/                  # Application Layer (Mealy State Machine logic)
-├── Exti/                 # MCAL: External Interrupt driver
-├── Gpio/                 # MCAL: General Purpose I/O driver
-├── Rcc/                  # MCAL: Reset and Clock Control driver
-├── Keypad/               # HAL: 4x4 Matrix Keypad driver
-├── LEDs/                 # HAL: Status and Progress LED driver
-├── SevenSeg/             # HAL: 7-Segment display driver
-├── include/              # Public header files for all modules
-├── src/                  # Source files implementation
-├── Lib/                  # External libraries and common utilities
-├── Protues Circuits/     # Proteus simulation files (.pdsprj)
-├── cmake/                # CMake configuration files
-├── cmake-build-debug/    # Build output directory
-└── STM32-base/           # Core STM32 startup code and linker scripts
++-------------------------------------------------------------------------+
+|                          APPLICATION LAYER                              |
+|          (Mealy State Machine Core Logic & Sequential Verification)     |
++-------------------------------------------------------------------------+
+                                    |
+                                    v
++-------------------------------------------------------------------------+
+|                  HAL (HARDWARE ABSTRACTION LAYER)                       |
+|           (4x4 Keypad Driver, 7-Segment Driver, LED Bar Arrays)         |
++-------------------------------------------------------------------------+
+                                    |
+                                    v
++-------------------------------------------------------------------------+
+|                MCAL (MICROCONTROLLER ABSTRACTION LAYER)                 |
+|                   (GPIO Controller, EXTI Engine, RCC)                   |
++-------------------------------------------------------------------------+
+
 ```
+
+### 1. Hardware Interfacing and Low-Level Drivers
+
+* **4x4 Matrix Keypad Driver (HAL):** Implements an optimized, non-blocking row-scanning and column-reading polling algorithm executing directly over raw GPIO pin states.
+* **External Interrupts and Preemption Engine (MCAL/NVIC):**
+* **Emergency Hardware Reset:** Mapped as a top-tier priority asynchronous external interrupt (`EXTI`). Configured at the NVIC level to preempt any active runtime loop or lower-priority interrupt, forcefully flushing security buffers, resetting error histories, and returning the system to a clean state.
+* **Asynchronous Door Bell Input:** Configured as a lower-priority external interrupt (`EXTI`). Executes immediate momentary actions (toggling buzzer/LED telemetry lines) using non-blocking triggers without introducing system jitter or altering active keypad tracking indices.
+
+
+* **DPST Verification Switch:** Integrated into simulation topologies specifically to perform strict priority stress-testing, physically proving correct NVIC hardware interrupt nesting and preemption logic.
+* **Output Peripheral Interfaces (HAL):**
+* **7-Segment Display Subsystem:** Directly translates software integers into multiplexed hardware pin mappings to output live failed unlock counts (bounded between 0 and 10).
+* **LED Array Status Framework:** Acts as a localized visual progress bar (lighting up individual steps upon correct sequence detection) while maintaining dedicated physical lines for static macro states (Unlocked Success / Active Alarm Lockout).
+
+
+
+---
+
+## Core System Logic: Mealy State Machine
+
+The firmware is entirely governed by a state machine architecture where transitions and instantaneous outputs are calculated dynamically based on both the current status and real-time inputs.
+
+```text
+                    +--------------------+
+                    |                    |
+                    v                    | (Emergency Reset /
+             +--------------+            |  Clear Alarm)
+             |    LOCKED    |------------+
+             +--------------+
+               |          ^
+(Valid Input / |          | (Invalid Input /
+Seq Complete)  |          | Lockout Threshold Reached)
+               v          |
+        +----------+  +-----------+
+        | UNLOCKED |  |   ALARM   |
+        +----------+  +-----------+
+
+```
+
+### 1. State: LOCKED (Initial Security State)
+
+* **Event: Valid Sequence Token Processed**
+* **Output Action:** Increment security sequence progress indicators.
+* **Evaluated Condition:** If `Sequence_Complete` evaluates to TRUE, transition to the **UNLOCKED** state and clear tracking progress. If FALSE, remain in the **LOCKED** state.
+
+
+* **Event: Invalid Sequence Token Processed**
+* **Output Action:** Immediately flush sequence progress arrays, increment global failure counter variables, and update the 7-segment display.
+* **Evaluated Condition:** If `Lockout_Threshold_Reached` (10 consecutive failures) evaluates to TRUE, transition to the **ALARM** state. If FALSE, remain in the **LOCKED** state.
+
+
+* **Event: Asynchronous Door Bell Triggered**
+* **Output Action:** Pulse target doorbell status line.
+* **Next State:** Remain in **LOCKED** state; execution guarantees zero disruption to active sequence input memory.
+
+
+
+### 2. State: UNLOCKED
+
+* **Event: Remote/Local Lock Command Asserted**
+* **Output Action:** Flush success telemetry and status line drivers.
+* **Next State:** Transition cleanly to the **LOCKED** state.
+
+
+* **Event: Sequential Input Stream Sampled**
+* **Output Action:** Subsystem actively discards inputs.
+* **Next State:** Remain in **UNLOCKED** state.
+
+
+
+### 3. State: ALARM (Lockout Mode)
+
+* **Event: High-Priority Emergency Reset Asserted**
+* **Output Action:** Terminate alarm indicator signals, clear current sequence progress, and clear security failure logs (restoring the 7-segment metric to 0).
+* **Next State:** Transition cleanly back to the **LOCKED** state.
+
+
+* **Event: Sequential Input Stream Sampled**
+* **Output Action:** Subsystem actively isolates inputs.
+* **Next State:** Remain in **ALARM** state.
+
+
+
+---
 
 ## System Demonstration
 
-The following video demonstrates the complete hardware simulation, including:
-- Standard sequence entry
-- Doorbell interrupt handling during active input
-- Priority Emergency Reset functionality during system lockout
+This section showcases the actual execution output of the integrated system.
 
+The following video demonstrates the complete hardware simulation, including:
+
+* Standard sequence entry
+* Doorbell interrupt handling during active input
+* Priority Emergency Reset functionality during system lockout
 
 https://github.com/user-attachments/assets/b3b8f90d-252e-475f-8127-58686d4382db
 
+---
+
+## Key Engineering Standards Applied
+
+* **Register-Level Portability:** Built entirely without standard abstraction libraries (No HAL/LL packages), manipulating peripheral behavior directly through precise base addresses and offset bitmasks.
+* **Const Correctness and Memory Bound Safety:** Critical hardware control variables use explicit pointers configured with immutable types (`const`) wherever parameters require read-only execution constraints.
+* **Deterministic Timing Alignment:** Core logic maps memory layouts cleanly using localized packaging attributes to ensure compiler-independent memory alignment.
+* **Secure Data Hiding:** Peripheral sequence buffers and state tracking configurations are bound natively to source file scopes via `static` linkers, eliminating global variable vulnerabilities.
 
 ---
 
-## Build and Execution Instructions
+## Repository Directory Tree
 
-### 1. Prerequisites
-Ensure a valid ARM cross-compiler toolchain is installed on your system:
-- `arm-none-eabi-gcc`
-- `CMake` (version 3.10 or higher)
+```text
+project2-secure-keypad-firmware/
+├── App/                      # Application Layer (Mealy State Machine Core)
+├── Gpio/                     # MCAL: Low-Level General Purpose I/O Driver
+├── Exti/                     # MCAL: Asynchronous External Interrupt Driver
+├── Rcc/                      # MCAL: Reset and Clock Control Initialization
+├── Keypad/                   # HAL: 4x4 Matrix Keypad Hardware Sub-Driver
+├── LEDs/                     # HAL: Visual Array and Progress Bar Interfaces
+├── SevenSeg/                 # HAL: Multiplexed 7-Segment Output Sub-Driver
+├── include/                  # Global Firmware Public Configurations
+├── src/                      # Master Source Code Translation Units
+├── Lib/                      # Shared System Infrastructure and Primitive Types
+├── Protues Circuits/         # Hardware Schematic Simulation Topology Layouts
+├── cmake/                    # Structural Build Toolchain Directives
+└── STM32-base/               # Cortex-M Startup Vectors and Linker Scripts
 
-### 2. Compilation
-Navigate to the project root directory and execute the following commands:
-
-**Generate build files:**
-```bash
-cmake -B cmake-build-debug
 ```
 
-**Build the project:**
+---
+
+## Toolchain Setup and Deployment
+
+### Prerequisites
+
+* Cross-Compiler: GNU Arm Embedded Toolchain (`arm-none-eabi-gcc`).
+* Build System: CMake (version 3.10 or higher).
+* Hardware Simulation Target: Proteus Design Suite (for schematic emulation).
+
+### Build Pipeline
+
+1. Clone the hardware repository layout:
+```bash
+git clone git@github.com:lyan2003/STM32-Register-Level-Secure-Keypad-Firmware.git
+
+```
+
+
+2. Navigate to the project root directory and trigger CMake tracking variables:
+```bash
+cmake -B cmake-build-debug
+
+```
+
+
+3. Execute compilation pipelines to output the binary images:
 ```bash
 cmake --build cmake-build-debug
+
+```
+
+
+4. Load the compiled target `.hex` or `.bin` artifact directly into your STM32 simulation model or physical development board.
+
 ```
